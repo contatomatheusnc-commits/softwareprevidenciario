@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Controle Previdenciário</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-light: #3b82f6;
+            --bg-main: #f8fafc;
+            --surface: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --sidebar-width: 260px;
+            --sidebar-collapsed-width: 70px;
+            
+            /* Status Colors */
+            --status-triagem: #f1f5f9;
+            --status-inss: #fef3c7;
+            --status-pericia: #eff6ff;
+            --status-judicial: #f3e8ff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* === SIDEBAR === */
+        aside {
+            width: var(--sidebar-width);
+            background-color: var(--primary);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: width 0.3s ease;
+            z-index: 100;
+            overflow: hidden;
+        }
+
+        aside.collapsed {
+            width: var(--sidebar-collapsed-width);
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .sidebar-header .logo-icon { font-size: 24px; color: #fbbf24; min-width: 24px; }
+        .sidebar-header .logo-text { display: flex; flex-direction: column; white-space: nowrap; transition: opacity 0.2s; }
+        aside.collapsed .logo-text { opacity: 0; pointer-events: none; }
+        .logo-text .title { font-weight: 700; font-size: 16px; letter-spacing: 0.5px; }
+        .logo-text .badge { background-color: #f59e0b; color: #1e293b; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; width: fit-content; margin-top: 2px; }
+
+        .sidebar-menu { list-style: none; padding: 20px 10px; flex: 1; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overflow-x: hidden; }
+        .sidebar-menu li a { display: flex; align-items: center; gap: 15px; padding: 12px 15px; color: #cbd5e1; text-decoration: none; border-radius: 8px; transition: background 0.2s, color 0.2s; white-space: nowrap; position: relative; }
+        .sidebar-menu li a:hover, .sidebar-menu li.active > a { background-color: rgba(255, 255, 255, 0.1); color: white; }
+        .sidebar-menu li a i.menu-icon { font-size: 18px; min-width: 18px; text-align: center; }
+        aside.collapsed .sidebar-menu span { display: none; }
+
+        .submenu-icon { margin-left: auto; font-size: 12px !important; transition: transform 0.3s ease; }
+        aside.collapsed .submenu-icon { display: none; }
+        .has-submenu.open .submenu-icon { transform: rotate(180deg); }
+        
+        .submenu { list-style: none; padding-left: 45px; display: none; flex-direction: column; gap: 4px; margin-top: 4px; }
+        .has-submenu.open .submenu { display: flex; }
+        aside.collapsed .has-submenu.open .submenu { display: none; }
+        
+        .submenu li a { padding: 8px 10px; font-size: 13px; color: #94a3b8; gap: 10px; }
+        .submenu li a:hover { color: white; background-color: transparent; }
+        .submenu li a i { font-size: 12px; min-width: 12px; }
+
+        .sidebar-footer { padding: 20px; border-top: 1px solid rgba(255, 255, 255, 0.1); white-space: nowrap; }
+        .sidebar-footer .user-info { display: flex; flex-direction: column; transition: opacity 0.2s; }
+        aside.collapsed .sidebar-footer { display: none; }
+        .sidebar-footer .name { font-weight: 600; font-size: 13px; }
+        .sidebar-footer .oab { font-size: 11px; color: #94a3b8; }
+
+        /* === MAIN CONTENT === */
+        main { flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
+
+        header.topbar { background-color: var(--surface); padding: 15px 30px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+        .topbar-left { display: flex; align-items: center; gap: 20px; }
+        .toggle-btn { background: none; border: none; font-size: 20px; color: var(--text-muted); cursor: pointer; padding: 5px; border-radius: 4px; }
+        .page-title h1 { font-size: 20px; font-weight: 700; color: var(--text-main); }
+        
+        .quick-links { display: flex; gap: 10px; margin-right: 20px; }
+        .quick-link-btn { background-color: var(--bg-main); border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); cursor: pointer; transition: 0.2s; text-decoration: none; display: flex; align-items: center; gap: 5px; }
+        .quick-link-btn:hover { background-color: var(--primary-light); color: white; border-color: var(--primary-light); }
+
+        .user-profile { display: flex; align-items: center; gap: 12px; }
+        .avatar { width: 40px; height: 40px; background-color: var(--primary-light); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; }
+        .user-details .user-name { font-weight: 600; font-size: 14px; }
+        .user-details .user-role { font-size: 12px; color: var(--text-muted); }
+
+        /* Ajustado para otimizar o espaço vertical e exibir até 8 linhas confortavelmente */
+        .dashboard-container { padding: 15px 30px; max-width: 100%; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 15px; height: calc(100vh - 75px); overflow: hidden; }
+
+        /* === METRICS === */
+        .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 15px; flex-shrink: 0; }
+        .metric-card { background-color: var(--surface); padding: 15px 20px; border-radius: 12px; border: 1px solid var(--border); display: flex; align-items: center; gap: 20px; }
+        .metric-icon { width: 45px; height: 45px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+        .metric-icon.blue { background-color: #eff6ff; color: #3b82f6; }
+        .metric-icon.yellow { background-color: #fef3c7; color: #d97706; }
+        .metric-icon.purple { background-color: #f3e8ff; color: #9333ea; }
+        .metric-icon.green { background-color: #ecfdf5; color: #059669; }
+        .metric-info .metric-value { font-size: 22px; font-weight: 700; }
+        .metric-info .metric-label { font-size: 13px; color: var(--text-muted); }
+
+        /* === SECTION CONTROLS === */
+        .section-card { background-color: var(--surface); border-radius: 12px; border: 1px solid var(--border); display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+        .section-header { padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); background-color: var(--surface); z-index: 10; }
+        .section-title { font-size: 18px; font-weight: 700; color: var(--text-main); }
+        .controls-group { display: flex; gap: 10px; align-items: center; }
+        
+        .view-toggle { display: flex; background-color: var(--bg-main); border-radius: 8px; padding: 4px; border: 1px solid var(--border); }
+        .view-btn { background: none; border: none; padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--text-muted); cursor: pointer; transition: 0.2s; }
+        .view-btn.active { background-color: var(--surface); color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+        .btn { padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; border: 1px solid transparent; transition: background 0.2s; }
+        .btn-outline { background-color: transparent; border-color: var(--border); color: var(--text-main); }
+        .btn-outline:hover { background-color: var(--bg-main); }
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-primary:hover { background-color: #1d4ed8; }
+
+        /* === VIEWS CONTAINER === */
+        .views-container { flex: 1; position: relative; overflow: hidden; background-color: var(--bg-main); }
+        .view-content { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow-y: auto; opacity: 0; pointer-events: none; transition: opacity 0.3s; padding: 0; }
+        .view-content.active { opacity: 1; pointer-events: auto; }
+
+        /* === TABLE VIEW === */
+        .table-view-container { padding: 0; background-color: var(--surface); }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        
+        /* Padding reduzido para permitir visualizar 8+ clientes sem rolagem */
+        th { font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; padding: 10px 20px; border-bottom: 1px solid var(--border); background-color: #f8fafc; position: sticky; top: 0; z-index: 5; }
+        td { padding: 10px 20px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+        tr:hover td { background-color: #f8fafc; }
+        .client-name { font-weight: 600; color: var(--text-main); display: block; margin-bottom: 2px; }
+        .client-cpf { font-size: 11px; color: var(--text-muted); }
+        
+        .badge-status { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+        .badge-status.triagem { background-color: var(--status-triagem); color: #475569; }
+        .badge-status.inss { background-color: var(--status-inss); color: #b45309; }
+        .badge-status.pericia { background-color: var(--status-pericia); color: #1d4ed8; }
+        .badge-status.judicial { background-color: var(--status-judicial); color: #7e22ce; }
+        
+        .doc-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+        .doc-tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
+        .doc-tag.missing { background-color: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+        .doc-tag.ok { background-color: #dcfce3; color: #15803d; border: 1px solid #86efac; }
+
+        .action-icon-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 6px; border-radius: 4px; transition: color 0.2s, background 0.2s; }
+        .action-icon-btn:hover { background-color: var(--border); color: var(--text-main); }
+
+        /* === KANBAN VIEW === */
+        .kanban-board { display: flex; gap: 20px; padding: 20px; height: 100%; overflow-x: auto; align-items: flex-start; }
+        .kanban-column { background-color: var(--surface); border-radius: 10px; min-width: 300px; max-width: 300px; display: flex; flex-direction: column; border: 1px solid var(--border); max-height: 100%; }
+        .kanban-column-header { padding: 15px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 14px; }
+        
+        .col-triagem .kanban-column-header { border-top: 4px solid #94a3b8; }
+        .col-inss .kanban-column-header { border-top: 4px solid #f59e0b; }
+        .col-pericia .kanban-column-header { border-top: 4px solid #3b82f6; }
+        .col-judicial .kanban-column-header { border-top: 4px solid #a855f7; }
+
+        .kanban-count { background-color: var(--bg-main); padding: 2px 8px; border-radius: 10px; font-size: 12px; color: var(--text-muted); }
+        .kanban-cards { padding: 10px; overflow-y: auto; flex: 1; min-height: 150px; display: flex; flex-direction: column; gap: 10px; }
+        
+        .k-card { background-color: white; border: 1px solid var(--border); border-radius: 8px; padding: 15px; cursor: grab; box-shadow: 0 1px 2px rgba(0,0,0,0.05); transition: box-shadow 0.2s, transform 0.2s; }
+        .k-card:active { cursor: grabbing; transform: scale(0.98); }
+        .k-card:hover { box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .k-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 5px; }
+        .k-card-title { font-weight: 600; font-size: 14px; color: var(--text-main); line-height: 1.2; }
+        .k-via { font-size: 10px; background-color: var(--bg-main); padding: 2px 6px; border-radius: 4px; color: var(--text-muted); font-weight: 600; }
+        .k-card-benefit { font-size: 12px; color: var(--primary-light); font-weight: 500; margin-bottom: 6px; }
+        .k-card-number { font-size: 11px; font-weight: 600; color: #475569; margin-bottom: 8px; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; display: inline-block; }
+        .k-card-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 15px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 11px; color: var(--text-muted); }
+        .k-card.dragging { opacity: 0.5; border: 2px dashed var(--primary-light); }
+        .kanban-cards.drag-over { background-color: rgba(59, 130, 246, 0.05); border-radius: 8px; }
+
+        /* === MODALS === */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal { background-color: var(--surface); border-radius: 12px; width: 100%; max-width: 650px; padding: 30px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); transform: translateY(20px); transition: transform 0.2s ease; max-height: 90vh; overflow-y: auto; }
+        .modal-overlay.active .modal { transform: translateY(0); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-title { font-size: 18px; font-weight: 700; }
+        .close-modal { background: none; border: none; font-size: 18px; cursor: pointer; color: var(--text-muted); }
+        
+        .form-row { display: flex; gap: 15px; margin-bottom: 15px; }
+        .form-group { flex: 1; margin-bottom: 15px; }
+        .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: var(--text-main); }
+        .form-control, .form-select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; outline: none; transition: border-color 0.2s; }
+        .form-control:focus, .form-select:focus { border-color: var(--primary-light); }
+        
+        .checklist-group { background-color: var(--bg-main); padding: 15px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 15px; }
+        .checklist-title { font-size: 12px; font-weight: 600; margin-bottom: 10px; color: var(--text-main); }
+        .checkbox-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .checkbox-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); cursor: pointer; }
+        .checkbox-item input { cursor: pointer; }
+
+        .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 25px; padding-top: 15px; border-top: 1px solid var(--border); }
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar -->
+    <aside id="sidebar">
+        <div class="sidebar-header">
+            <i class="fa-solid fa-scale-balanced logo-icon"></i>
+            <div class="logo-text">
+                <span class="title">PREVIGESTÃO</span>
+                <span class="badge">PRO</span>
+            </div>
+        </div>
+        <ul class="sidebar-menu">
+            <li class="active"><a href="#"><i class="fa-solid fa-chart-pie menu-icon"></i><span>Dashboard</span></a></li>
+            
+            <li class="has-submenu" id="menuServicos">
+                <a href="#" id="toggleServicos">
+                    <i class="fa-solid fa-laptop-file menu-icon"></i>
+                    <span>Serviços</span>
+                    <i class="fa-solid fa-chevron-down submenu-icon"></i>
+                </a>
+                <ul class="submenu">
+                    <li><a href="https://www.jfrs.jus.br/contafacilprev/" target="_blank"><i class="fa-solid fa-calculator"></i> Cálculos Previdenciários</a></li>
+                    <li><a href="https://sal.rfb.gov.br/home" target="_blank"><i class="fa-solid fa-file-invoice-dollar"></i> Guia de Recolhimento</a></li>
+                </ul>
+            </li>
+
+            <li><a href="#"><i class="fa-solid fa-stethoscope menu-icon"></i><span>Perícia Médica</span></a></li>
+            <li><a href="#"><i class="fa-solid fa-wallet menu-icon"></i><span>Honorários & RPVs</span></a></li>
+            <li><a href="#"><i class="fa-solid fa-gear menu-icon"></i><span>Configurações</span></a></li>
+        </ul>
+        <div class="sidebar-footer">
+            <div class="user-info">
+                <span class="name">Dr. Matheus Felinto</span>
+                <span class="oab">OAB/RN 23.125</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main>
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="toggle-btn" id="sidebarToggle"><i class="fa-solid fa-bars"></i></button>
+                <div class="page-title">
+                    <h1>Painel de Controle Previdenciário</h1>
+                    <p>Gerenciamento inteligente de processos e esteira de produção</p>
+                </div>
+            </div>
+            <div class="topbar-right" style="display: flex; align-items: center;">
+                <div class="quick-links">
+                    <a href="https://meu.inss.gov.br/" target="_blank" class="quick-link-btn"><i class="fa-solid fa-building-columns"></i> Meu INSS</a>
+                    <a href="https://pje.jus.br/" target="_blank" class="quick-link-btn"><i class="fa-solid fa-gavel"></i> PJe</a>
+                </div>
+                <div class="user-profile">
+                    <div class="avatar">MF</div>
+                    <div class="user-details">
+                        <div class="user-name">Matheus Felinto</div>
+                        <div class="user-role">Advogado Previdenciarista</div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="dashboard-container">
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-icon blue"><i class="fa-solid fa-users"></i></div>
+                    <div class="metric-info">
+                        <div class="metric-value" id="metric-active">38</div>
+                        <div class="metric-label">Casos Ativos</div>
+                    </div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-icon yellow"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                    <div class="metric-info">
+                        <div class="metric-value" id="metric-exigencias">12</div>
+                        <div class="metric-label">Exigências Abertas</div>
+                    </div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-icon purple"><i class="fa-solid fa-stethoscope"></i></div>
+                    <div class="metric-info">
+                        <div class="metric-value" id="metric-pericias">5</div>
+                        <div class="metric-label">Perícias Agendadas</div>
+                    </div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-icon green"><i class="fa-solid fa-sack-dollar"></i></div>
+                    <div class="metric-info">
+                        <div class="metric-value">R$ 15k</div>
+                        <div class="metric-label">Previsão RPV (Mês)</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section-card">
+                <div class="section-header">
+                    <div class="section-title">Esteira de Casos Recentes</div>
+                    <div class="controls-group">
+                        <div class="view-toggle">
+                            <button class="view-btn active" data-view="table" id="btnViewTable"><i class="fa-solid fa-list"></i> Lista</button>
+                            <button class="view-btn" data-view="kanban" id="btnViewKanban"><i class="fa-solid fa-table-columns"></i> Kanban</button>
+                        </div>
+                        <button class="btn btn-outline" id="filterBtn"><i class="fa-solid fa-filter"></i> Filtrar</button>
+                        <button class="btn btn-primary" id="openModalBtn"><i class="fa-solid fa-plus"></i> Novo Cliente / Caso</button>
+                    </div>
+                </div>
+
+                <div class="views-container">
+                    <div class="view-content table-view-container active" id="view-table">
+                        <table id="casesTable">
+                            <thead>
+                                <tr>
+                                    <th>Cliente / Contato</th>
+                                    <th>Benefício / NB ou Processo</th>
+                                    <th>Fase Atual</th>
+                                    <th>Documentação</th>
+                                    <th>Prazo Fatal</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBody"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="view-content kanban-board" id="view-kanban">
+                        <div class="kanban-column col-triagem">
+                            <div class="kanban-column-header">
+                                <span>Triagem & Docs</span>
+                                <span class="kanban-count" id="count-triagem">0</span>
+                            </div>
+                            <div class="kanban-cards" data-phase="triagem" id="col-triagem"></div>
+                        </div>
+                        
+                        <div class="kanban-column col-inss">
+                            <div class="kanban-column-header">
+                                <span>Análise INSS</span>
+                                <span class="kanban-count" id="count-inss">0</span>
+                            </div>
+                            <div class="kanban-cards" data-phase="inss" id="col-inss"></div>
+                        </div>
+
+                        <div class="kanban-column col-pericia">
+                            <div class="kanban-column-header">
+                                <span>Perícias / Avaliações</span>
+                                <span class="kanban-count" id="count-pericia">0</span>
+                            </div>
+                            <div class="kanban-cards" data-phase="pericia" id="col-pericia"></div>
+                        </div>
+
+                        <div class="kanban-column col-judicial">
+                            <div class="kanban-column-header">
+                                <span>Judicial & Recursal</span>
+                                <span class="kanban-count" id="count-judicial">0</span>
+                            </div>
+                            <div class="kanban-cards" data-phase="judicial" id="col-judicial"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Novo/Editar Cliente -->
+    <div class="modal-overlay" id="clientModal">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title" id="modalTitle">Adicionar Novo Caso</div>
+                <button class="close-modal" id="closeModalBtn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="clientForm">
+                <input type="hidden" id="inputId">
+                
+                <div class="form-row">
+                    <div class="form-group" style="flex: 2;">
+                        <label>Nome Completo do Cliente</label>
+                        <input type="text" class="form-control" id="inputName" required placeholder="Ex: Carlos Alberto">
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label>CPF</label>
+                        <input type="text" class="form-control" id="inputCpf" required placeholder="000.000.000-00">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Benefício Requerido</label>
+                        <select class="form-select" id="inputBenefit" required>
+                            <option value="Auxílio-Doença">Auxílio-Doença (Incapacidade Temp.)</option>
+                            <option value="Aposentadoria por Invalidez">Aposentadoria por Invalidez</option>
+                            <option value="BPC / LOAS Deficiência">BPC / LOAS (Deficiência)</option>
+                            <option value="BPC / LOAS Idoso">BPC / LOAS (Idoso)</option>
+                            <option value="Aposentadoria Rural">Aposentadoria Rural</option>
+                            <option value="Salário-Maternidade Rural">Salário-Maternidade Rural</option>
+                            <option value="Salário-Maternidade Urbano">Salário-Maternidade Urbano</option>
+                            <option value="Aposentadoria Especial">Aposentadoria Especial</option>
+                            <option value="Aposentadoria por Idade Urbana">Aposentadoria por Idade Urbana</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Nº do Benefício (NB) ou Processo</label>
+                        <input type="text" class="form-control" id="inputProcessNumber" placeholder="Ex: NB 123.456.789-0 ou Proc. 0000...">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Via de Atuação</label>
+                        <select class="form-select" id="inputVia" required>
+                            <option value="Administrativa (INSS)">Administrativa (INSS)</option>
+                            <option value="Judicial (JEF)">Judicial (JEF)</option>
+                            <option value="Judicial (Comum)">Judicial (Vara Comum)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Prazo Fatal (Opcional)</label>
+                        <input type="date" class="form-control" id="inputDeadline">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group" style="flex: 1;">
+                        <label>Fase Atual da Esteira</label>
+                        <select class="form-select" id="inputPhase" required>
+                            <option value="AGUARDANDO DOCUMENTAÇÃO">AGUARDANDO DOCUMENTAÇÃO</option>
+                            <option value="EM ANÁLISE INSS">EM ANÁLISE INSS</option>
+                            <option value="EM EXIGÊNCIA INSS">EM EXIGÊNCIA INSS</option>
+                            <option value="AGUARDANDO PERÍCIA MÉDICA INSS">AGUARDANDO PERÍCIA MÉDICA INSS</option>
+                            <option value="AGUARDANDO PERÍCIA MÉDICA JUDICIAL">AGUARDANDO PERÍCIA MÉDICA JUDICIAL</option>
+                            <option value="AGUARDANDO AVALIAÇÃO SOCIAL INSS">AGUARDANDO AVALIAÇÃO SOCIAL INSS</option>
+                            <option value="AGUARDANDO AVALIAÇÃO SOCIAL JUDICIAL">AGUARDANDO AVALIAÇÃO SOCIAL JUDICIAL</option>
+                            <option value="PROCESSO JUDICIAL">PROCESSO JUDICIAL</option>
+                            <option value="AGUARDANDO SENTENÇA">AGUARDANDO SENTENÇA</option>
+                            <option value="FASE RECURSAL">FASE RECURSAL</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="checklist-group">
+                    <div class="checklist-title"><i class="fa-solid fa-list-check"></i> Checklist de Documentos Entregues</div>
+                    <div class="checkbox-grid" id="checklistContainer"></div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" id="cancelModalBtn">Cancelar</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save"></i> Salvar Caso</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Filtro -->
+    <div class="modal-overlay" id="filterModal">
+        <div class="modal" style="max-width: 400px;">
+            <div class="modal-header">
+                <div class="modal-title">Filtrar Casos</div>
+                <button class="close-modal" id="closeFilterBtn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="form-group">
+                <label>Pesquisar (Nome, CPF, NB ou Processo)</label>
+                <input type="text" class="form-control" id="filterInput" placeholder="Digite para buscar...">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" id="clearFilterBtn">Limpar</button>
+                <button type="button" class="btn btn-primary" id="applyFilterBtn">Aplicar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let casesData = [
+            {
+                id: 1, name: "Josué Afonso", cpf: "123.456.789-00", processNumber: "NB 123456789", benefit: "Auxílio-Doença", via: "Administrativa (INSS)", phase: "AGUARDANDO PERÍCIA MÉDICA INSS", deadline: "2026-09-15",
+                docs: ["RG/CPF e Comprovante de Residência", "Procuração e Contrato de Honorários", "Laudos, Exames e Receitas Médicas", "Extrato CNIS"], 
+                missingDocs: [] 
+            },
+            {
+                id: 2, name: "Maria Oliveira Souza", cpf: "987.654.321-11", processNumber: "Proc. 0801234-56", benefit: "BPC / LOAS Deficiência", via: "Judicial (JEF)", phase: "AGUARDANDO PERÍCIA MÉDICA JUDICIAL", deadline: "2026-08-28",
+                docs: ["RG/CPF e Comprovante de Residência", "Procuração e Contrato de Honorários", "Laudos, Exames e Receitas Médicas"],
+                missingDocs: ["CadÚnico Atualizado"]
+            },
+            {
+                id: 3, name: "Raimundo Nonato", cpf: "456.123.789-22", processNumber: "NB 987654321", benefit: "Aposentadoria Especial", via: "Administrativa (INSS)", phase: "AGUARDANDO DOCUMENTAÇÃO", deadline: "",
+                docs: ["RG/CPF e Comprovante de Residência"],
+                missingDocs: ["Procuração e Contrato de Honorários", "PPP e LTCAT"]
+            }
+        ];
+
+        let currentFilter = "";
+
+        const sidebar = document.getElementById('sidebar');
+        const sidebarToggle = document.getElementById('sidebarToggle');
+        const viewBtns = document.querySelectorAll('.view-btn');
+        const viewContents = document.querySelectorAll('.view-content');
+        const tableBody = document.getElementById('tableBody');
+        const clientModal = document.getElementById('clientModal');
+        const clientForm = document.getElementById('clientForm');
+        const filterModal = document.getElementById('filterModal');
+        const filterInput = document.getElementById('filterInput');
+        const toggleServicos = document.getElementById('toggleServicos');
+        const menuServicos = document.getElementById('menuServicos');
+        const inputBenefit = document.getElementById('inputBenefit');
+        const checklistContainer = document.getElementById('checklistContainer');
+
+        function init() {
+            renderUI();
+            attachDragAndDrop();
+            updateChecklistOptions();
+        }
+
+        function getDocsByBenefit(benefitName) {
+            let docs = [
+                "RG/CPF e Comprovante de Residência", 
+                "Procuração e Contrato de Honorários"
+            ];
+
+            const isNoMedical = benefitName.includes("BPC / LOAS Idoso") || 
+                                benefitName.includes("Salário-Maternidade") || 
+                                benefitName.includes("Aposentadoria Rural");
+
+            if (!isNoMedical) {
+                docs.push("Laudos, Exames e Receitas Médicas");
+            }
+
+            if (benefitName.includes("BPC / LOAS")) {
+                docs.push("CadÚnico Atualizado");
+            } else if (benefitName.includes("Rural") || benefitName.includes("Aposentadoria Rural")) {
+                docs.push("Autodeclaração / Início de Prova Material");
+                docs.push("Certidões de Inteiro Teor (Nascimento/Casamento)");
+                docs.push("CAR / CAF / DAP");
+            } else if (benefitName.includes("Especial")) {
+                docs.push("PPP e LTCAT");
+                docs.push("Extrato CNIS");
+            } else {
+                docs.push("Extrato CNIS");
+            }
+
+            return docs;
+        }
+
+        function updateChecklistOptions(selectedDocs = []) {
+            const currentBenefit = inputBenefit.value;
+            const availableDocs = getDocsByBenefit(currentBenefit);
+            
+            checklistContainer.innerHTML = '';
+            availableDocs.forEach((doc) => {
+                const item = document.createElement('label');
+                item.className = 'checkbox-item';
+                item.innerHTML = `<input type="checkbox" value="${doc}" class="doc-chk" ${selectedDocs.includes(doc) ? 'checked' : ''}> ${doc}`;
+                checklistContainer.appendChild(item);
+            });
+        }
+
+        inputBenefit.addEventListener('change', () => {
+            updateChecklistOptions();
+        });
+
+        function getKanbanGroup(phase) {
+            if (phase === 'AGUARDANDO DOCUMENTAÇÃO') return 'triagem';
+            if (phase === 'EM ANÁLISE INSS' || phase === 'EM EXIGÊNCIA INSS') return 'inss';
+            if (phase.includes('PERÍCIA') || phase.includes('AVALIAÇÃO SOCIAL')) return 'pericia';
+            return 'judicial'; 
+        }
+
+        function renderUI() {
+            const filteredCases = casesData.filter(c => 
+                c.name.toLowerCase().includes(currentFilter.toLowerCase()) || 
+                c.benefit.toLowerCase().includes(currentFilter.toLowerCase()) ||
+                c.cpf.includes(currentFilter) ||
+                (c.processNumber && c.processNumber.toLowerCase().includes(currentFilter.toLowerCase()))
+            );
+
+            renderTable(filteredCases);
+            renderKanban(filteredCases);
+            updateMetrics(filteredCases);
+        }
+
+        function renderTable(data) {
+            tableBody.innerHTML = '';
+            data.forEach(c => {
+                let tagsHtml = '';
+                if(c.missingDocs && c.missingDocs.length > 0) {
+                    c.missingDocs.forEach(doc => tagsHtml += `<span class="doc-tag missing">Falta ${doc}</span>`);
+                } else if(c.docs.length > 0) {
+                    tagsHtml += `<span class="doc-tag ok">Dossiê Completo</span>`;
+                } else {
+                    tagsHtml += `<span class="doc-tag missing">Sem documentos</span>`;
+                }
+
+                let fDate = c.deadline ? new Date(c.deadline).toLocaleDateString('pt-BR', {timeZone: 'UTC'}) : 'Sem prazo';
+                let procNumHtml = c.processNumber ? `<div style="font-size:11px; font-weight:600; color:#475569"><i class="fa-solid fa-folder-open"></i> ${c.processNumber}</div>` : `<div style="font-size:11px; color:var(--text-muted)">Sem NB/Proc</div>`;
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>
+                        <span class="client-name">${c.name}</span>
+                        <span class="client-cpf">CPF: ${c.cpf}</span>
+                    </td>
+                    <td>
+                        <div style="font-weight:500">${c.benefit}</div>
+                        ${procNumHtml}
+                    </td>
+                    <td><span class="badge-status inss" style="font-size:10px;"><i class="fa-solid fa-circle-dot"></i> ${c.phase}</span></td>
+                    <td><div class="doc-tags">${tagsHtml}</div></td>
+                    <td style="font-weight:500; color: ${c.deadline ? 'inherit' : 'var(--text-muted)'}">${fDate}</td>
+                    <td>
+                        <button class="action-icon-btn" onclick="editCase(${c.id})" title="Editar"><i class="fa-solid fa-pen"></i></button>
+                    </td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        function renderKanban(data) {
+            document.querySelectorAll('.kanban-cards').forEach(el => el.innerHTML = '');
+            
+            let counts = { triagem: 0, inss: 0, pericia: 0, judicial: 0 };
+
+            data.forEach(c => {
+                const group = getKanbanGroup(c.phase);
+                counts[group]++;
+                const col = document.getElementById(`col-${group}`);
+                if(col) {
+                    let tagsHtml = '';
+                    if(c.missingDocs && c.missingDocs.length > 0) {
+                        c.missingDocs.forEach(doc => tagsHtml += `<span class="doc-tag missing" style="margin-bottom:4px; display:inline-block">Falta ${doc}</span>`);
+                    }
+
+                    const card = document.createElement('div');
+                    card.className = 'k-card';
+                    card.draggable = true;
+                    card.dataset.id = c.id;
+                    
+                    card.innerHTML = `
+                        <div class="k-card-header">
+                            <div class="k-card-title">${c.name}</div>
+                        </div>
+                        <div class="k-card-benefit">${c.benefit}</div>
+                        ${c.processNumber ? `<div class="k-card-number"><i class="fa-solid fa-hashtag"></i> ${c.processNumber}</div>` : ''}
+                        <div style="font-size: 10px; font-weight: 700; color: #b45309; margin-bottom: 6px;"><i class="fa-solid fa-circle-dot"></i> ${c.phase}</div>
+                        <div style="margin-top:4px">${tagsHtml}</div>
+                        <div class="k-card-footer">
+                            <span><i class="fa-solid fa-calendar"></i> ${c.deadline ? new Date(c.deadline).toLocaleDateString('pt-BR', {timeZone: 'UTC'}) : 'S/ prazo'}</span>
+                            <button class="action-icon-btn" style="padding:0" onclick="editCase(${c.id})"><i class="fa-solid fa-pen"></i></button>
+                        </div>
+                    `;
+                    
+                    card.addEventListener('dragstart', () => card.classList.add('dragging'));
+                    card.addEventListener('dragend', () => {
+                        card.classList.remove('dragging');
+                        document.querySelectorAll('.kanban-cards').forEach(c => c.classList.remove('drag-over'));
+                    });
+
+                    col.appendChild(card);
+                }
+            });
+
+            document.getElementById('count-triagem').textContent = counts.triagem;
+            document.getElementById('count-inss').textContent = counts.inss;
+            document.getElementById('count-pericia').textContent = counts.pericia;
+            document.getElementById('count-judicial').textContent = counts.judicial;
+        }
+
+        function updateMetrics(data) {
+            document.getElementById('metric-active').textContent = data.length;
+            document.getElementById('metric-exigencias').textContent = data.filter(c => c.phase === 'EM EXIGÊNCIA INSS').length;
+            document.getElementById('metric-pericias').textContent = data.filter(c => c.phase.includes('PERÍCIA')).length;
+        }
+
+        function attachDragAndDrop() {
+            const columns = document.querySelectorAll('.kanban-cards');
+            columns.forEach(col => {
+                col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('drag-over'); });
+                col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+                col.addEventListener('drop', e => {
+                    e.preventDefault();
+                    col.classList.remove('drag-over');
+                    const draggingCard = document.querySelector('.dragging');
+                    if(draggingCard) {
+                        const id = parseInt(draggingCard.dataset.id);
+                        const targetGroup = col.dataset.phase;
+                        const caseIndex = casesData.findIndex(c => c.id === id);
+                        if(caseIndex > -1) {
+                            if(targetGroup === 'triagem') casesData[caseIndex].phase = 'AGUARDANDO DOCUMENTAÇÃO';
+                            else if(targetGroup === 'inss') casesData[caseIndex].phase = 'EM ANÁLISE INSS';
+                            else if(targetGroup === 'pericia') casesData[caseIndex].phase = 'AGUARDANDO PERÍCIA MÉDICA INSS';
+                            else if(targetGroup === 'judicial') casesData[caseIndex].phase = 'PROCESSO JUDICIAL';
+                            renderUI(); 
+                        }
+                    }
+                });
+            });
+        }
+
+        sidebarToggle.addEventListener('click', () => {
+            sidebar.classList.toggle('collapsed');
+            if(sidebar.classList.contains('collapsed')) menuServicos.classList.remove('open');
+        });
+
+        toggleServicos.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (!sidebar.classList.contains('collapsed')) {
+                menuServicos.classList.toggle('open');
+            } else {
+                sidebar.classList.remove('collapsed');
+                menuServicos.classList.add('open');
+            }
+        });
+
+        viewBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                viewBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const viewTarget = btn.dataset.view;
+                viewContents.forEach(vc => {
+                    if(vc.id === `view-${viewTarget}`) vc.classList.add('active');
+                    else vc.classList.remove('active');
+                });
+            });
+        });
+
+        document.getElementById('openModalBtn').addEventListener('click', () => {
+            document.getElementById('modalTitle').textContent = "Adicionar Novo Caso";
+            clientForm.reset();
+            document.getElementById('inputId').value = "";
+            updateChecklistOptions();
+            clientModal.classList.add('active');
+        });
+
+        document.getElementById('closeModalBtn').addEventListener('click', () => clientModal.classList.remove('active'));
+        document.getElementById('cancelModalBtn').addEventListener('click', () => clientModal.classList.remove('active'));
+        document.getElementById('filterBtn').addEventListener('click', () => filterModal.classList.add('active'));
+        document.getElementById('closeFilterBtn').addEventListener('click', () => filterModal.classList.remove('active'));
+
+        document.getElementById('applyFilterBtn').addEventListener('click', () => {
+            currentFilter = filterInput.value;
+            renderUI();
+            filterModal.classList.remove('active');
+        });
+        
+        document.getElementById('clearFilterBtn').addEventListener('click', () => {
+            filterInput.value = "";
+            currentFilter = "";
+            renderUI();
+            filterModal.classList.remove('active');
+        });
+
+        clientForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('inputId').value;
+            
+            const checkedDocs = [];
+            const missingDocs = [];
+            document.querySelectorAll('.doc-chk').forEach(chk => {
+                if(chk.checked) checkedDocs.push(chk.value);
+                else missingDocs.push(chk.value);
+            });
+
+            const newCase = {
+                id: id ? parseInt(id) : Date.now(),
+                name: document.getElementById('inputName').value,
+                cpf: document.getElementById('inputCpf').value,
+                processNumber: document.getElementById('inputProcessNumber').value,
+                benefit: document.getElementById('inputBenefit').value,
+                via: document.getElementById('inputVia').value,
+                phase: document.getElementById('inputPhase').value,
+                deadline: document.getElementById('inputDeadline').value,
+                docs: checkedDocs,
+                missingDocs: missingDocs.slice(0, 2)
+            };
+
+            if(id) {
+                const index = casesData.findIndex(c => c.id == id);
+                casesData[index] = newCase;
+            } else {
+                casesData.push(newCase);
+            }
+
+            renderUI();
+            clientModal.classList.remove('active');
+        });
+
+        window.editCase = function(id) {
+            const c = casesData.find(x => x.id === id);
+            if(c) {
+                document.getElementById('modalTitle').textContent = "Editar Caso";
+                document.getElementById('inputId').value = c.id;
+                document.getElementById('inputName').value = c.name;
+                document.getElementById('inputCpf').value = c.cpf;
+                document.getElementById('inputProcessNumber').value = c.processNumber || '';
+                document.getElementById('inputBenefit').value = c.benefit;
+                document.getElementById('inputVia').value = c.via;
+                document.getElementById('inputPhase').value = c.phase;
+                document.getElementById('inputDeadline').value = c.deadline || '';
+                
+                updateChecklistOptions([...c.docs, ...(c.missingDocs || [])]);
+
+                clientModal.classList.add('active');
+            }
+        };
+
+        init();
+    </script>
+</body>
+</html>
